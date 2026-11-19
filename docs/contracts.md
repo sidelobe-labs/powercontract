@@ -120,6 +120,8 @@ Checks that the lowest measured voltage stays above a limit:
 
 It accepts the same optional `from` and `to` event bounds as `max_value`.
 
+Both voltage checks include the window endpoints. On the channel that defines the event, the voltage at the crossing equals its threshold. Other channels are interpolated at the crossing time.
+
 ### `rise_time`
 
 Measures a completed upward transition between two fractions of nominal voltage:
@@ -176,7 +178,7 @@ The measurement is evaluated as `measured ± uncertainty`:
 - the full interval violates the requirement: `FAIL`;
 - the interval crosses a limit: `INDETERMINATE`.
 
-The reported margin is the worst-case margin after uncertainty is applied.
+The reported margin is the worst-case margin after uncertainty is applied. If the margin exceeds the floating-point range, the JSON report records it as `null` and keeps the verdict.
 
 ## Requirement source
 
@@ -194,7 +196,9 @@ Accepted suffixes:
 
 - `s`
 - `ms`
-- `us` or `µs`
+- `us`, `µs` (micro sign), or `μs` (Greek mu)
 - `ns`
 
 A bare numeric duration is interpreted as seconds. Durations must be finite and non-negative; NaN and infinity are not valid durations.
+
+Equivalent decimal durations such as `100us` and `0.0001s` give the same limit, including when a measurement falls exactly on the boundary.

@@ -3,6 +3,7 @@ from textwrap import dedent
 import pytest
 
 from powercontract.cli import main
+from powercontract.units import duration_seconds
 
 
 def _check(tmp_path, contract_text):
@@ -72,7 +73,13 @@ def test_nan_uncertainty_does_not_make_a_failing_rise_pass(tmp_path, capsys):
 
 
 @pytest.mark.parametrize(
-    ("maximum", "expected"), [("100 us", 1), ("1 ms", 0), ("0.001", 0), ("0", 1)]
+    ("maximum", "expected"),
+    [
+        ("100 us", 1), ("1 ms", 0), ("0.001", 0), ("0", 1),
+        ("100 µs", 1), ("1000 µs", 0),
+        ("100 μs", 1), ("1000 μs", 0),
+        ("100 ΜS", 1), ("1000 ΜS", 0),
+    ],
 )
 def test_finite_rise_time_limits_keep_their_verdict(tmp_path, capsys, maximum, expected):
     text = dedent(f"""\
@@ -89,3 +96,7 @@ def test_finite_rise_time_limits_keep_their_verdict(tmp_path, capsys, maximum, e
 
     assert _check(tmp_path, text) == expected
     assert "rise time = 800 us" in capsys.readouterr().out
+
+
+def test_nanoseconds_round_once():
+    assert duration_seconds("100ns", field="max") == 1e-7
