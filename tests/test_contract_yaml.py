@@ -123,3 +123,28 @@ def test_merge_sequence_keeps_the_first_mapping_precedence(tmp_path, capsys):
     finding = json.loads((tmp_path / "report.json").read_text())["findings"][0]
     assert finding["maximum"] == pytest.approx(0.001)
     assert not capsys.readouterr().err
+
+
+def test_nested_merges_keep_the_first_source_and_allow_explicit_overrides(tmp_path):
+    text = _CONTRACT.split("requirements:")[0] + dedent("""\
+        requirements:
+          - &defaults {id: first, type: rise_time, signal: vdd, max: 1 ms}
+          - &strict {<<: *defaults, id: second, max: 100 us}
+          - {id: third, <<: [*strict, *defaults]}
+          - {id: fourth, <<: [*defaults, *strict]}
+        """)
+
+    assert _check(tmp_path, text) == 1
+    findings = json.loads((tmp_path / "report.json").read_text())["findings"]
+    assert [(item["id"], item["status"]) for item in findings] == [
+        ("first", "PASS"), ("second", "FAIL"), ("third", "FAIL"), ("fourth", "PASS"),
+    ]
+
+
+@pytest.mark.parametrize("merge", ["&self {<<: *self}", "{<<: [10]}", "{<<: invalid}"])
+def test_invalid_merge_returns_input_error(tmp_path, capsys, merge):
+    text = _CONTRACT.replace("{time_column: Time}", merge)
+
+    assert _check(tmp_path, text) == 2
+    assert "invalid YAML" in capsys.readouterr().err
+    assert not (tmp_path / "report.json").exists()
