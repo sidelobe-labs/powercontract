@@ -12,6 +12,6 @@ Use `powercontract batch runs.json contract.yaml --json results.json` to check i
 }
 ```
 
-Paths are relative to the manifest, and labels must be unique. Runs are processed sequentially. Reports include each label, exact-byte input hashes, sample count, time range, events and findings. A run with invalid capture input records `ERROR`; subsequent runs still execute. An invalid contract or manifest stops before evaluation. The report cannot replace a manifest, contract or capture input.
+Paths are relative to the manifest, and labels must be unique. Runs are processed sequentially. Reports include each label, exact-byte input hashes, sample count, time range, events and findings. A run with invalid capture input records `ERROR`; subsequent runs still execute. An invalid contract or manifest stops before evaluation. Choose a separate report path. A path that refers to the manifest, contract or any capture, including through a symbolic link or hard link, is rejected before evaluation.
 
 Exit status is 0 when every run passes, 1 when any run fails or is indeterminate, and 2 for any input or report-writing error. A successfully written aggregate retains completed results even when another run has an input error. The single `check` report format is unchanged. Reports can contain manifest labels and error paths; choose labels and report destinations accordingly.

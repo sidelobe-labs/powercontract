@@ -1,7 +1,5 @@
 # PowerContract
 
-For repeated independent acquisitions, use the [batch command](https://github.com/sidelobe-labs/powercontract/blob/main/docs/batch.md) with an explicit capture manifest.
-
 [![PyPI version](https://img.shields.io/pypi/v/powercontract.svg)](https://pypi.org/project/powercontract/)
 [![Python versions](https://img.shields.io/pypi/pyversions/powercontract.svg)](https://pypi.org/project/powercontract/)
 [![CI](https://github.com/sidelobe-labs/powercontract/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/sidelobe-labs/powercontract/actions/workflows/ci.yml)
@@ -125,6 +123,7 @@ See [Input formats](https://github.com/sidelobe-labs/powercontract/blob/main/doc
 - [Writing contracts](https://github.com/sidelobe-labs/powercontract/blob/main/docs/contracts.md)
 - [Input formats](https://github.com/sidelobe-labs/powercontract/blob/main/docs/input-formats.md)
 - [Oscilloscope vendor notes](https://github.com/sidelobe-labs/powercontract/blob/main/docs/vendors.md)
+- [Repeated acquisitions](https://github.com/sidelobe-labs/powercontract/blob/main/docs/batch.md)
 - [CI usage](https://github.com/sidelobe-labs/powercontract/blob/main/docs/ci.md)
 - [Troubleshooting](https://github.com/sidelobe-labs/powercontract/blob/main/docs/troubleshooting.md)
 

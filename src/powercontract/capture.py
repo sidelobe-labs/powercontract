@@ -17,7 +17,10 @@ def load_capture(
 ) -> Capture:
     paths = [Path(path), *(Path(p) for p in (additional_paths or []))]
     sources = [_read_source(path) for path in paths]
-    capture = _load_sources(paths, [lines for lines, _ in sources], contract)
+    try:
+        capture = _load_sources(paths, [lines for lines, _ in sources], contract)
+    except csv.Error as exc:
+        raise CaptureError(f"invalid capture CSV: {exc}") from exc
     return replace(capture, source_sha256=tuple(digest for _, digest in sources))
 
 
@@ -60,6 +63,9 @@ def _read_source(path: Path) -> tuple[list[str], str]:
 
 
 def _load_table_csv(lines: list[str], contract: Contract) -> Capture:
+    for signal in contract.signals.values():
+        if signal.column == contract.time_column:
+            raise CaptureError(f"signal {signal.name!r} uses the time column {contract.time_column!r}")
     expected = {contract.time_column, *(s.column for s in contract.signals.values())}
     header_index, delimiter = _find_header(lines, expected)
     reader = csv.DictReader(lines[header_index:], delimiter=delimiter)

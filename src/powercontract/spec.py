@@ -32,34 +32,57 @@ _REQUIREMENT_KEYS = {
 class _ContractLoader(yaml.SafeLoader):
     def __init__(self, stream: str) -> None:
         super().__init__(stream)
-        self._checked_mappings: set[yaml.MappingNode] = set()
+        self._flattened: set[yaml.MappingNode] = set()
+        self._merging: set[yaml.MappingNode] = set()
 
     def flatten_mapping(self, node: yaml.MappingNode) -> None:
-        # Check explicit keys before merges add inherited keys and valid overrides.
-        # A shared anchor may already have been flattened for another mapping.
-        if node not in self._checked_mappings:
-            seen: set[object] = set()
-            for key_node, _ in node.value:
-                if key_node.tag == "tag:yaml.org,2002:merge":
-                    key = _MERGE_KEY
-                elif key_node.tag == "tag:yaml.org,2002:value":
-                    key = key_node.value
-                else:
-                    key = self.construct_object(key_node)
-                if not isinstance(key, Hashable):
+        if node in self._flattened:
+            return
+        if node in self._merging:
+            raise ConstructorError("while constructing a mapping", node.start_mark,
+                                   "recursive YAML merge", node.start_mark)
+        self._merging.add(node)
+
+        explicit = {}
+        for key_node, value_node in node.value:
+            if key_node.tag == "tag:yaml.org,2002:merge":
+                key = _MERGE_KEY
+            else:
+                if key_node.tag == "tag:yaml.org,2002:value":
+                    key_node.tag = "tag:yaml.org,2002:str"
+                key = self.construct_object(key_node)
+            if not isinstance(key, Hashable):
+                raise ConstructorError(
+                    "while constructing a mapping", node.start_mark,
+                    "found unhashable key", key_node.start_mark,
+                )
+            if key in explicit:
+                label = key_node.value if key is _MERGE_KEY else key
+                raise ConstructorError(
+                    "while constructing a mapping", node.start_mark,
+                    f"found duplicate key {label!r}", key_node.start_mark,
+                )
+            explicit[key] = (key_node, value_node)
+
+        # Compare constructed keys by value. PyYAML releases differ on the
+        # precedence of equal keys from distinct mappings in a merge list.
+        merged = {}
+        if _MERGE_KEY in explicit:
+            _, merge = explicit.pop(_MERGE_KEY)
+            sources = merge.value if isinstance(merge, yaml.SequenceNode) else [merge]
+            for source in sources:
+                if not isinstance(source, yaml.MappingNode):
                     raise ConstructorError(
                         "while constructing a mapping", node.start_mark,
-                        "found unhashable key", key_node.start_mark,
+                        "expected a mapping for merging", source.start_mark,
                     )
-                if key in seen:
-                    label = key_node.value if key is _MERGE_KEY else key
-                    raise ConstructorError(
-                        "while constructing a mapping", node.start_mark,
-                        f"found duplicate key {label!r}", key_node.start_mark,
-                    )
-                seen.add(key)
-            self._checked_mappings.add(node)
-        super().flatten_mapping(node)
+                self.flatten_mapping(source)
+                for pair in source.value:
+                    merged.setdefault(self.construct_object(pair[0]), pair)
+        merged.update(explicit)
+        node.value = list(merged.values())
+        self._merging.remove(node)
+        self._flattened.add(node)
 
 
 def load_contract(path: str | Path) -> Contract:
@@ -70,7 +93,7 @@ def load_contract(path: str | Path) -> Contract:
         raise SpecError(f"cannot read contract: {exc}") from exc
     except UnicodeDecodeError as exc:
         raise SpecError(f"contract {path} must be UTF-8 text") from exc
-    except yaml.YAMLError as exc:
+    except (yaml.YAMLError, ValueError) as exc:
         raise SpecError(f"invalid YAML: {exc}") from exc
     return replace(parse_contract(data), source_sha256=sha256(content).hexdigest())
 

@@ -264,3 +264,89 @@ def test_extreme_finite_values_preserve_crossing_and_window_interpolation():
     assert result.passed
     assert result.findings[0].measured == pytest.approx(0.2 * STEP)
     assert result.findings[1].measured == pytest.approx(3.4e307)
+
+
+@pytest.mark.parametrize("limit", ["100us", "100µs", "100μs", "0.1ms", "0.0001s"])
+def test_equivalent_delay_limits_include_the_boundary(limit):
+    c = contract(
+        {"start": event(1), "end": event(2)},
+        [{"id": "T", "type": "delay", "from": "start", "to": "end", "min": limit, "max": limit}],
+    )
+    waveform = Capture((0, 0.0001, 0.0002), {"rail": (0, 1, 2)})
+
+    finding = evaluate(c, waveform).findings[0]
+
+    assert finding.status == "PASS"
+    assert finding.measured == finding.minimum == finding.maximum == 0.0001
+    assert finding.margin == 0
+
+
+@pytest.mark.parametrize("bounds", [{"from": "ready"}, {"from": "ready", "to": "ready"}])
+def test_trigger_voltage_is_exact_at_window_start(bounds):
+    c = contract(
+        {"ready": event(1.8)},
+        [{"id": "V", "type": "min_value", "signal": "rail", "value": 1.8, **bounds}],
+    )
+    waveform = Capture((0, 0.001), {"rail": (0, 5)})
+
+    finding = evaluate(c, waveform).findings[0]
+
+    assert finding.status == "PASS"
+    assert finding.measured == 1.8
+    assert finding.margin == 0
+
+
+def test_window_end_on_falling_edge_uses_trigger_voltage():
+    c = contract(
+        {"stop": event(1.8, direction="below")},
+        [{"id": "V", "type": "min_value", "signal": "rail", "value": 1.8, "to": "stop"}],
+    )
+    waveform = Capture((0, 0.001), {"rail": (5, 0)})
+
+    finding = evaluate(c, waveform).findings[0]
+
+    assert finding.status == "PASS"
+    assert finding.measured == 1.8
+
+
+def test_exact_endpoint_does_not_hide_a_dip_after_the_crossing():
+    c = contract(
+        {"ready": event(1.8)},
+        [{"id": "V", "type": "min_value", "signal": "rail", "value": 1.8, "from": "ready"}],
+    )
+    dip = nextafter(1.8, 0)
+    waveform = Capture((0, 0.001, 0.002, 0.003), {"rail": (0, 5, dip, 5)})
+
+    finding = evaluate(c, waveform).findings[0]
+
+    assert finding.status == "FAIL"
+    assert finding.measured == dip
+
+
+def test_window_interpolates_other_channels_at_the_crossing():
+    c = parse_contract({
+        "version": 1,
+        "capture": {},
+        "signals": {"trigger": {"column": "A"}, "rail": {"column": "B"}},
+        "events": {"ready": {"signal": "trigger", "direction": "above", "threshold": 1.8}},
+        "requirements": [
+            {"id": "V", "type": "min_value", "signal": "rail", "value": 3.5, "from": "ready"},
+        ],
+    })
+    waveform = Capture((0, 0.001), {"trigger": (0, 5), "rail": (0, 10)})
+
+    finding = evaluate(c, waveform).findings[0]
+
+    assert finding.status == "PASS"
+    assert finding.measured == pytest.approx(3.6)
+
+
+def test_overflowing_margin_does_not_produce_nonstandard_json():
+    c = contract({}, [{"id": "V", "type": "max_value", "signal": "rail", "value": 1e308}])
+    waveform = Capture((0, 1), {"rail": (-1e308, -1e308)})
+
+    finding = evaluate(c, waveform).findings[0]
+
+    assert finding.status == "PASS"
+    assert finding.margin is None
+    json.dumps(finding.as_dict(), allow_nan=False)

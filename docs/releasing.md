@@ -6,20 +6,25 @@ The PyPI publisher and GitHub `pypi` environment are already configured for the 
 
 ## Normal release
 
-Prepare and review the release on a pull request:
+Prepare a release pull request:
 
 1. update `src/powercontract/__init__.py` to the new version;
 2. add the release to `CHANGELOG.md`;
-3. confirm that the pull request CI and package checks pass;
-4. review the release contents before merging to `main`.
+3. confirm that the pull request CI is green;
+4. merge those changes to the default branch.
 
-Merging a change to `src/powercontract/__init__.py` into `main` automatically starts the Release workflow. That workflow creates the version tag, GitHub Release and PyPI publication. Do not dispatch a second release workflow after the merge.
+Merging a change to `src/powercontract/__init__.py` into `main` starts the **Release** workflow automatically. The merge is the publishing step; no separate tag push or manual workflow run is needed.
 
-The workflow can also be dispatched manually from `main`, for example when a prepared version has not yet been tagged. Check the existing workflow run and tag first; an existing tag causes the workflow to stop.
+The workflow can also be started manually from the default branch when its current version has not yet been tagged:
+
+1. open **Actions** on GitHub;
+2. select **Release**;
+3. choose **Run workflow**;
+4. run it from the default branch.
 
 The workflow reads the version from the built wheel. You do not type the version into the Actions form.
 
-For example, if the package version is `0.1.1`, the workflow creates tag `v0.1.1`.
+For example, if the package version is `0.1.3`, the workflow creates tag `v0.1.3`.
 
 Before creating the tag it:
 
@@ -39,7 +44,7 @@ If those checks pass, the same workflow:
 
 If the current version already has a release tag, the workflow stops instead of overwriting it.
 
-The workflow does not run on tag pushes. It creates the tag itself after checking the built package and requires the default branch.
+The workflow only runs releases from the default branch. Pushing a tag does not start it; let the workflow create the annotated tag after its checks pass.
 
 ## PyPI authentication
 

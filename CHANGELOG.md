@@ -2,24 +2,33 @@
 
 ## Unreleased
 
-## 0.2.0 - release preparation
-
 ### Added
 
-- evaluate repeated independent acquisitions with `batch`, an explicit JSON manifest and an aggregate report that preserves per-run errors and provenance.
+- evaluate independent acquisitions with `batch` and a JSON manifest. Each run keeps its own result, input hashes and any capture error.
+
+### Fixed
+
+- preserve exact voltage thresholds at measurement window boundaries on the triggering channel.
+- parse equivalent duration limits consistently and accept both µs and μs.
+- reject signals mapped to the time column in ordinary CSV files and extra values in Rigol sequence samples.
+- keep JSON reports valid when a margin exceeds the floating-point range.
+- keep the first mapping's precedence in YAML merge lists across PyYAML versions.
+- report malformed references, overflowing numeric inputs and invalid UTF-8 as input errors.
+
+## 0.1.3 - 2026-11-10
+
+### Added
 
 - include exact-byte contract and capture SHA-256 hashes, sample count and capture time range in JSON reports, without adding input paths.
 
 ### Fixed
 
-- reject malformed YAML references, overflowing numeric scalars and invalid UTF-8 through the normal input-error path.
-- stream voltage-window samples into extrema calculations instead of copying whole windows.
-
-- reject non-empty fields after the declared channels in Rigol sequence CSV sample rows instead of ignoring them.
+- reject JSON report paths that refer to the contract or a capture file, including symbolic and hard links, instead of overwriting input data.
 - retain local crossing offsets when calculating delays, transitions and voltage windows, preventing rounded absolute timestamps from producing incorrect results.
 - evaluate event stability on a local time axis so short intervals and interpolated crossing offsets do not round away at large timestamps.
 - reject non-empty fields after the sample value in Tektronix five-column CSV files instead of silently discarding them.
 - reject incomplete or non-numeric samples in Tektronix five-column CSV files instead of skipping them.
+- reject extra fields in source-and-units and paired-XY CSV sample rows instead of silently discarding them.
 
 ## 0.1.2 - 2026-10-20
 

@@ -45,6 +45,19 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _check_report_path(report: Path, inputs: list[Path]) -> None:
+    try:
+        destination = report.resolve()
+        exists = report.exists()
+        for path in inputs:
+            # Missing captures still get an ERROR result. Never create a report
+            # in their place, and compare file identities for hard links.
+            if path.resolve() == destination or (exists and path.exists() and report.samefile(path)):
+                raise PowerContractError("JSON report must not overwrite an input")
+    except (RuntimeError, ValueError) as exc:
+        raise PowerContractError(f"cannot resolve report or input path: {exc}") from exc
+
+
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     if args.command == "batch":
@@ -52,8 +65,10 @@ def main(argv: list[str] | None = None) -> int:
     try:
         contract = load_contract(args.contract)
         capture = load_capture(args.capture, contract, args.additional_captures)
+        if args.json_path is not None:
+            _check_report_path(args.json_path, [args.contract, args.capture, *args.additional_captures])
         result = evaluate(contract, capture)
-    except PowerContractError as exc:
+    except (PowerContractError, OSError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
 
@@ -97,8 +112,7 @@ def _batch(args) -> int:
         contract = load_contract(args.contract)
         runs = load_runs(args.manifest)
         inputs = [args.contract, args.manifest, *(path for _, paths in runs for path in paths)]
-        if args.json_path.resolve() in {path.resolve() for path in inputs}:
-            raise PowerContractError("batch report must not overwrite an input")
+        _check_report_path(args.json_path, inputs)
         reports, exit_code = evaluate_runs(contract, runs)
         payload = {"schema_version": 1, "powercontract_version": __version__, "runs": reports}
         args.json_path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")

@@ -25,7 +25,7 @@ Time,VDD,EN
 
 The header may appear after a metadata preamble. PowerContract searches the first 100 lines for the configured columns.
 
-Comma, semicolon, and tab delimiters are accepted.
+Comma, semicolon, and tab delimiters are accepted. Use separate columns for time and voltage. A signal mapped to the time column is rejected.
 
 Example mapping:
 
@@ -111,7 +111,7 @@ time = Start + Sequence * Increment
 
 Signal names remain `CH1`, `CH2`, and so on.
 
-Sample rows contain the sequence number followed by channel values. `Start` and `Increment` provide metadata in the second header row, not per-sample values. Trailing empty fields are accepted; non-empty fields after the last channel are rejected.
+Sample rows contain the sequence number followed by channel values. `Start` and `Increment` provide metadata in the second header row. Only empty fields may follow the last channel in a sample row.
 
 ## 5. Rigol paired XY CSV
 
