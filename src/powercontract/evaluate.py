@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from bisect import bisect_right
+from collections.abc import Iterator
 from dataclasses import dataclass, replace
 from math import fsum, isfinite
 
@@ -164,7 +165,19 @@ def _evaluate_requirement(req: RequirementSpec, contract: Contract, capture: Cap
         if isinstance(window, Finding):
             return window
         start, end, label = window
-        measured_values = _values_in_window(capture.time, values, start, end)
+
+        def crossing_voltage(key: str) -> float | None:
+            if key not in raw:
+                return None
+            event = contract.events[str(raw[key])]
+            if contract.signals[event.signal].column == contract.signals[signal].column:
+                return event.threshold
+            return None
+
+        measured_values = _values_in_window(
+            capture.time, values, start, end,
+            start_voltage=crossing_voltage("from"), end_voltage=crossing_voltage("to"),
+        )
         measured = max(measured_values) if req.type == "max_value" else min(measured_values)
         limit = finite_float(raw["value"], field=f"{req.id}.value")
         uncertainty = finite_float(raw.get("uncertainty", 0), field=f"{req.id}.uncertainty")
@@ -259,6 +272,8 @@ def _classify_interval(
     if maximum is not None:
         margins.append(maximum - upper)
     margin = min(margins) if margins else None
+    if margin is not None and not isfinite(margin):
+        margin = None
 
     # FAIL only when every value permitted by the uncertainty interval violates
     # at least one active bound. A boundary-straddling interval is inconclusive.
@@ -356,15 +371,22 @@ def _values_in_window(
     values: tuple[float, ...],
     start: _TimePoint,
     end: _TimePoint,
-) -> tuple[float, ...]:
+    *,
+    start_voltage: float | None = None,
+    end_voltage: float | None = None,
+) -> Iterator[float]:
+    # The crossing voltage is known on the triggering channel. Inverting the
+    # time interpolation can move it one rounding step across an exact limit.
+    if start == end and start_voltage is None:
+        start_voltage = end_voltage
+    yield _value_at(times, values, start) if start_voltage is None else start_voltage
     if start == end:
-        return (_value_at(times, values, start),)
-    result = [_value_at(times, values, start)]
+        return
     first = start.index + (start.offset >= 0)
     stop = end.index + (end.offset > 0)
-    result.extend(values[first:stop])
-    result.append(_value_at(times, values, end))
-    return tuple(result)
+    for index in range(first, stop):
+        yield values[index]
+    yield _value_at(times, values, end) if end_voltage is None else end_voltage
 
 
 def _value_at(times: tuple[float, ...], values: tuple[float, ...], point: _TimePoint) -> float:
