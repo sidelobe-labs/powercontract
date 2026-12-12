@@ -17,7 +17,10 @@ def load_capture(
 ) -> Capture:
     paths = [Path(path), *(Path(p) for p in (additional_paths or []))]
     sources = [_read_source(path) for path in paths]
-    capture = _load_sources(paths, [lines for lines, _ in sources], contract)
+    try:
+        capture = _load_sources(paths, [lines for lines, _ in sources], contract)
+    except csv.Error as exc:
+        raise CaptureError(f"invalid capture CSV: {exc}") from exc
     return replace(capture, source_sha256=tuple(digest for _, digest in sources))
 
 
@@ -50,13 +53,19 @@ def _read_source(path: Path) -> tuple[list[str], str]:
         content = path.read_bytes()
     except OSError as exc:
         raise CaptureError(f"cannot read capture {path}: {exc}") from exc
-    lines = content.decode("utf-8-sig").splitlines()
+    try:
+        lines = content.decode("utf-8-sig").splitlines()
+    except UnicodeDecodeError as exc:
+        raise CaptureError(f"capture {path} must be UTF-8 text") from exc
     if not lines:
         raise CaptureError(f"capture {path} is empty")
     return lines, sha256(content).hexdigest()
 
 
 def _load_table_csv(lines: list[str], contract: Contract) -> Capture:
+    for signal in contract.signals.values():
+        if signal.column == contract.time_column:
+            raise CaptureError(f"signal {signal.name!r} uses the time column {contract.time_column!r}")
     expected = {contract.time_column, *(s.column for s in contract.signals.values())}
     header_index, delimiter = _find_header(lines, expected)
     reader = csv.DictReader(lines[header_index:], delimiter=delimiter)
@@ -149,6 +158,8 @@ def _load_rigol_sequence_csv(lines: list[str], contract: Contract, path: Path) -
         fields = _row(line)
         if not fields or not any(fields):
             continue
+        if len(fields) > start_index:
+            raise CaptureError(f"{path}: row {row_number} has more fields than the Rigol sample columns")
         try:
             sequence = float(fields[0])
             t = start + sequence * increment
