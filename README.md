@@ -123,6 +123,7 @@ See [Input formats](https://github.com/sidelobe-labs/powercontract/blob/main/doc
 - [Writing contracts](https://github.com/sidelobe-labs/powercontract/blob/main/docs/contracts.md)
 - [Input formats](https://github.com/sidelobe-labs/powercontract/blob/main/docs/input-formats.md)
 - [Oscilloscope vendor notes](https://github.com/sidelobe-labs/powercontract/blob/main/docs/vendors.md)
+- [Repeated acquisitions](https://github.com/sidelobe-labs/powercontract/blob/main/docs/batch.md)
 - [CI usage](https://github.com/sidelobe-labs/powercontract/blob/main/docs/ci.md)
 - [Troubleshooting](https://github.com/sidelobe-labs/powercontract/blob/main/docs/troubleshooting.md)
 

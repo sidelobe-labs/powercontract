@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- evaluate independent acquisitions with `batch` and a JSON manifest. Each run keeps its own result, input hashes and any capture error.
+
 ### Fixed
 
 - preserve exact voltage thresholds at measurement window boundaries on the triggering channel.

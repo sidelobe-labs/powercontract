@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 
 from . import __version__
+from .batch import evaluate_runs, evaluation_report, load_runs
 from .capture import load_capture
 from .errors import PowerContractError
 from .evaluate import evaluate
@@ -37,18 +38,35 @@ def build_parser() -> argparse.ArgumentParser:
         help="add another per-channel capture file from the same acquisition",
     )
     check.add_argument("--json", dest="json_path", type=Path, help="write a machine-readable report")
+    batch = sub.add_parser("batch", help="evaluate independent acquisitions from a JSON manifest")
+    batch.add_argument("manifest", type=Path)
+    batch.add_argument("contract", type=Path)
+    batch.add_argument("--json", dest="json_path", type=Path, required=True, help="write the aggregate report")
     return parser
+
+
+def _check_report_path(report: Path, inputs: list[Path]) -> None:
+    try:
+        destination = report.resolve()
+        exists = report.exists()
+        for path in inputs:
+            # Missing captures still get an ERROR result. Never create a report
+            # in their place, and compare file identities for hard links.
+            if path.resolve() == destination or (exists and path.exists() and report.samefile(path)):
+                raise PowerContractError("JSON report must not overwrite an input")
+    except (RuntimeError, ValueError) as exc:
+        raise PowerContractError(f"cannot resolve report or input path: {exc}") from exc
 
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    if args.command == "batch":
+        return _batch(args)
     try:
         contract = load_contract(args.contract)
         capture = load_capture(args.capture, contract, args.additional_captures)
-        if args.json_path is not None and args.json_path.exists():
-            inputs = [args.contract, args.capture, *args.additional_captures]
-            if any(args.json_path.samefile(path) for path in inputs):
-                raise PowerContractError("JSON report must not overwrite an input")
+        if args.json_path is not None:
+            _check_report_path(args.json_path, [args.contract, args.capture, *args.additional_captures])
         result = evaluate(contract, capture)
     except (PowerContractError, OSError) as exc:
         print(f"error: {exc}", file=sys.stderr)
@@ -75,17 +93,7 @@ def main(argv: list[str] | None = None) -> int:
         payload = {
             "schema_version": 1,
             "powercontract_version": __version__,
-            "inputs": {
-                "contract_sha256": contract.source_sha256,
-                "capture_sha256": list(capture.source_sha256),
-            },
-            "capture": {
-                "sample_count": len(capture.time),
-                "time_range_s": [capture.time[0], capture.time[-1]],
-            },
-            "passed": result.passed,
-            "events": result.events,
-            "findings": [finding.as_dict() for finding in result.findings],
+            **evaluation_report(contract, capture, result),
         }
         try:
             args.json_path.write_text(
@@ -97,6 +105,23 @@ def main(argv: list[str] | None = None) -> int:
             return 2
 
     return 0 if result.passed else 1
+
+
+def _batch(args) -> int:
+    try:
+        contract = load_contract(args.contract)
+        runs = load_runs(args.manifest)
+        inputs = [args.contract, args.manifest, *(path for _, paths in runs for path in paths)]
+        _check_report_path(args.json_path, inputs)
+        reports, exit_code = evaluate_runs(contract, runs)
+        payload = {"schema_version": 1, "powercontract_version": __version__, "runs": reports}
+        args.json_path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    except (PowerContractError, OSError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    for report in reports:
+        print(f"{report['status']:<13} {report['label']}")
+    return exit_code
 
 
 if __name__ == "__main__":
