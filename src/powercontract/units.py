@@ -6,7 +6,7 @@ from math import isfinite
 from .errors import SpecError
 
 _DURATION_RE = re.compile(r"^\s*([+-]?(?:\d+(?:\.\d*)?|\.\d+))\s*(s|ms|us|µs|ns)?\s*$", re.I)
-_DURATION_SCALE = {"s": 1.0, "ms": 1e-3, "us": 1e-6, "µs": 1e-6, "ns": 1e-9}
+_DURATION_EXPONENT = {"s": 0, "ms": -3, "us": -6, "μs": -6, "ns": -9}
 
 
 def duration_seconds(value: object, *, field: str) -> float:
@@ -22,7 +22,9 @@ def duration_seconds(value: object, *, field: str) -> float:
         if not match:
             raise SpecError(f"{field} has invalid duration {value!r}")
         number, unit = match.groups()
-        result = float(number) * _DURATION_SCALE[(unit or "s").lower()]
+        # Convert once so 100us and 0.0001s have the same float at a limit.
+        exponent = _DURATION_EXPONENT[(unit or "s").casefold()]
+        result = float(f"{number}e{exponent}")
     else:
         raise SpecError(f"{field} must be a duration")
     if not isfinite(result):
@@ -37,9 +39,11 @@ def finite_float(value: object, *, field: str) -> float:
         raise SpecError(f"{field} must be numeric")
     try:
         result = float(value)
+    except OverflowError as exc:
+        raise SpecError(f"{field} must be finite") from exc
     except (TypeError, ValueError) as exc:
         raise SpecError(f"{field} must be numeric") from exc
-    if result != result or result in (float("inf"), float("-inf")):
+    if not isfinite(result):
         raise SpecError(f"{field} must be finite")
     return result
 

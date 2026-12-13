@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Fixed
+
+- preserve exact voltage thresholds at measurement window boundaries on the triggering channel.
+- parse equivalent duration limits consistently and accept both µs and μs.
+- reject signals mapped to the time column in ordinary CSV files and extra values in Rigol sequence samples.
+- keep JSON reports valid when a margin exceeds the floating-point range.
+- keep the first mapping's precedence in YAML merge lists across PyYAML versions.
+- report malformed references, overflowing numeric inputs and invalid UTF-8 as input errors.
+
 ## 0.1.3 - 2026-11-10
 
 ### Added
