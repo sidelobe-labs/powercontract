@@ -42,7 +42,7 @@ If those checks pass, the same workflow:
 3. attaches the wheel, sdist, and SHA-256 checksums;
 4. publishes the same wheel and sdist to PyPI through OIDC.
 
-If the current version already has a release tag, the workflow stops instead of overwriting it.
+The workflow stops if the current version already has a release tag or Git cannot check the remote. Resolve any network or authentication failure before retrying.
 
 The workflow only runs releases from the default branch. Pushing a tag does not start it; let the workflow create the annotated tag after its checks pass.
 
